@@ -1,0 +1,19 @@
+---
+- name: Expect invalid rule to be rejected
+  block:
+    - name: Apply role with invalid rule
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+      vars:
+        nftables_rules:
+          - "{{ invalid_rule }}"
+
+    - name: Invalid input was accepted
+      ansible.builtin.fail:
+        msg: "Rule {{ invalid_rule }} should have been rejected."
+  rescue:
+    - name: Assert rejection came from input validation
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_task.name is search('Validate rule')
+        fail_msg: "Failed at unexpected task: {{ ansible_failed_task.name | default('unknown') }}"

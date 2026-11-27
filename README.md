@@ -1,7 +1,8 @@
 # ansible-nftables
 
+[![Galaxy](https://img.shields.io/badge/dynamic/json?label=galaxy&url=https%3A%2F%2Fgalaxy.ansible.com%2Fapi%2Fv1%2Froles%2F43747%2F&query=summary_fields.versions%5B0%5D.name&logo=ansible)](https://galaxy.ansible.com/holms/nftables)
+[![Galaxy downloads](https://img.shields.io/badge/dynamic/json?label=downloads&url=https%3A%2F%2Fgalaxy.ansible.com%2Fapi%2Fv1%2Froles%2F43747%2F&query=download_count&logo=ansible)](https://galaxy.ansible.com/holms/nftables)
 [![Molecule](https://github.com/holms/ansible-nftables/actions/workflows/molecule.yml/badge.svg)](https://github.com/holms/ansible-nftables/actions/workflows/molecule.yml)
-![Ansible Galaxy Role](https://img.shields.io/ansible/role/d/holms/nftables)
 
 Dead-simple structured firewall rules, compiled into a proper modern
 [nftables](https://nftables.org) configuration. Write this:
@@ -45,9 +46,9 @@ Each entry in `nftables_rules`:
 | Field | Required | Default | Description |
 |---|---|---|---|
 | `name` | yes | — | Becomes the rule comment. Letters, digits, space, dash, dot, underscore. |
-| `port` | yes | — | Port number or list of port numbers. |
+| `port` | yes | — | Port number, range `"START-END"`, or a list mixing both. |
 | `protocol` | no | `tcp` | `tcp` or `udp`. |
-| `source` | no | anywhere | CIDR or list of CIDRs. IPv4 and IPv6 are detected automatically. |
+| `source` | no | anywhere | IP address, CIDR, or a list of either. IPv4 and IPv6 are detected automatically. |
 
 All rules are accepts in the input chain; everything else is dropped by policy.
 
@@ -63,6 +64,8 @@ All rules are accepts in the input chain; everything else is dropped by policy.
 | `nftables_ssh_protection` | `true` | Always accept the SSH port so applying the role can't lock you out of new sessions. Set `false` only if you know what you're doing. |
 | `nftables_ssh_protection_port` | `{{ ansible_port \| default(22) }}` | Port the SSH protection applies to. Follows a non-standard `ansible_port` automatically. |
 | `nftables_input_extra_rules` | `[]` | Escape hatch: raw nftables statements appended to the input chain. |
+| `nftables_forward_extra_rules` | `[]` | Escape hatch: raw nftables statements appended to the forward chain. |
+| `nftables_output_extra_rules` | `[]` | Escape hatch: raw nftables statements appended to the output chain. |
 | `nftables_disable_firewalld` | `true` | Stop and disable firewalld if present. firewalld and this role both program nftables; running both is chaos. |
 | `nftables_config_file` | `/etc/nftables.conf` on Debian/Ubuntu, `/etc/sysconfig/nftables.conf` on the RHEL family | Where the generated configuration is written. The default follows what the distro's `nftables` systemd unit actually loads. |
 | `nftables_service_name` | `nftables` | systemd unit managing boot-time restoration. |
@@ -105,9 +108,15 @@ applying this role, and `nftables_ssh_protection` keeps new SSH sessions
 working. But if you disable the protection and don't open your SSH port,
 you will lock yourself out. Test against a VM first.
 
-Also note the role replaces the entire ruleset (`flush ruleset` on apply).
-Don't combine it with other tools that program netfilter (fail2ban in
-nftables mode, Docker is fine — see `nftables_forward_policy`).
+On apply the role replaces only its own `inet filter` table, atomically via
+`nft -f`. Tables programmed by other tools (Docker, libvirt, Kubernetes,
+fail2ban, ...) are left untouched.
+
+What is *not* safe is the distro `nftables` systemd unit: on both the Debian
+and RHEL families `systemctl stop` and `restart nftables` flush the *entire*
+kernel ruleset, wiping everyone's tables and leaving a no-firewall window.
+On the RHEL family `systemctl reload nftables` flushes everything too. To
+reload rules, re-run the role or run `nft -f <config>` yourself.
 
 ## Testing
 

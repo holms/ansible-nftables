@@ -1,7 +1,11 @@
 #!/usr/sbin/nft -f
 # Managed by Ansible (holms.nftables). Manual changes will be overwritten.
+# Only the "inet filter" table is managed: it is replaced atomically on
+# apply. Tables belonging to other tools (Docker, libvirt, Kubernetes,
+# fail2ban, ...) are left untouched.
 
-flush ruleset
+table inet filter
+delete table inet filter
 
 table inet filter {
     chain input {
@@ -43,9 +47,15 @@ table inet filter {
 
     chain forward {
         type filter hook forward priority 0; policy {{ nftables_forward_policy }};
+{% for line in nftables_forward_extra_rules %}
+        {{ line }}
+{% endfor %}
     }
 
     chain output {
         type filter hook output priority 0; policy {{ nftables_output_policy }};
+{% for line in nftables_output_extra_rules %}
+        {{ line }}
+{% endfor %}
     }
 }

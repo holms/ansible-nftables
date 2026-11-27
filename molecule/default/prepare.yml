@@ -1,8 +1,24 @@
 ---
 - name: Prepare
   hosts: "{{ lookup('ansible.builtin.env', 'MOLECULE_PLATFORM') | default('molecule', true) }}"
-  gather_facts: false
+  gather_facts: true
   tasks:
-    - name: No preparation required
-      ansible.builtin.debug:
-        msg: No preparation required.
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Install nftables
+      ansible.builtin.package:
+        name: nftables
+        state: present
+
+    # A table in the ip family simulates Docker (or libvirt/Kubernetes):
+    # the role must leave foreign tables alone.
+    - name: Create foreign table
+      ansible.builtin.command: /usr/sbin/nft add table ip molecule_foreign
+      changed_when: true
+
+    - name: Create foreign chain
+      ansible.builtin.command: /usr/sbin/nft add chain ip molecule_foreign keep
+      changed_when: true

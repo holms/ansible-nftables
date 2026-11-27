@@ -5,9 +5,18 @@ nftables_rules:
   - { name: dns, port: 53, protocol: udp }
   - { name: mysql, port: 3306, source: "10.0.0.0/8" }
   - { name: wg, port: 51820, protocol: udp, source: ["10.0.0.0/8", "fd00::/8"] }
+  - { name: admin, port: 9000, source: "192.0.2.10" }
+  - { name: range, port: "8000-8100" }
+  - { name: mixed, port: [8443, "9100-9200"] }
 
 nftables_input_extra_rules:
   - 'tcp dport 8080 accept comment "extra-rule"'
+
+nftables_forward_extra_rules:
+  - 'ip saddr 10.0.0.0/8 accept comment "fwd-extra"'
+
+nftables_output_extra_rules:
+  - 'tcp dport 25 accept comment "out-extra"'
 
 container_privileged: true
 container_volumes:

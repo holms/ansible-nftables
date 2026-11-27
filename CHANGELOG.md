@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.1.0 (2026-11-28)
+
+### Fixed
+
+- Applying the role no longer flushes the whole ruleset: the generated
+  configuration now creates-then-deletes only the `inet filter` table, so
+  tables owned by Docker, libvirt, Kubernetes, fail2ban and friends survive.
+- The apply handler runs `nft -f` atomically instead of `systemctl restart
+  nftables`, whose `ExecStop` flushes the entire ruleset on both the Debian
+  and RHEL families and opens a no-firewall window.
+- Broken Galaxy downloads badge replaced by working Galaxy version and
+  downloads badges.
+
+### Added
+
+- `source` accepts a single IP address without a prefix length.
+- `port` accepts ranges (`"8000-8100"`) and lists mixing ports and ranges,
+  with bounds validated.
+- `nftables_forward_extra_rules` and `nftables_output_extra_rules` escape
+  hatches for the forward and output chains.
+- Molecule coverage: foreign-table preservation, single-IP sources, port
+  ranges, extra chains rules and rejection of invalid rule entries.
+
 ## v1.0.0 (2026-11-28)
 
 Initial release.

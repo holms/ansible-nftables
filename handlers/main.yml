@@ -1,5 +1,4 @@
 ---
 - name: Apply nftables configuration
-  ansible.builtin.service:
-    name: "{{ nftables_service_name }}"
-    state: restarted
+  ansible.builtin.command: /usr/sbin/nft -f {{ nftables_config_file }}
+  changed_when: true
