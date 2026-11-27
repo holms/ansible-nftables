@@ -1,0 +1,51 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (holms.nftables). Manual changes will be overwritten.
+
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy {{ nftables_input_policy }};
+
+        iifname "lo" accept comment "loopback"
+        ct state invalid drop comment "invalid"
+        ct state established,related accept comment "established"
+
+        # IPv6 Neighbor Discovery — required for IPv6 to function at all
+        icmpv6 type { nd-neighbor-solicit, nd-router-advert, nd-neighbor-advert, nd-router-solicit } accept comment "ipv6-neighbor-discovery"
+{% if nftables_allow_icmp_echo | bool %}
+        ip protocol icmp icmp type echo-request accept comment "icmp-echo"
+        icmpv6 type echo-request accept comment "icmpv6-echo"
+{% endif %}
+{% if nftables_ssh_protection | bool %}
+        tcp dport {{ nftables_ssh_protection_port }} accept comment "ssh-protection"
+{% endif %}
+{% for rule in nftables_rules %}
+{% set proto = rule.protocol | default('tcp') %}
+{% set ports = rule.port if rule.port is sequence and rule.port is not string else [rule.port] %}
+{% set portspec = '{ ' ~ ports | join(', ') ~ ' }' if ports | length > 1 else ports[0] %}
+{% set sources = [] %}
+{% if rule.source is defined %}
+{%   set sources = rule.source if rule.source is sequence and rule.source is not string else [rule.source] %}
+{% endif %}
+{% if sources %}
+{%   for src in sources %}
+        {% if ':' in src %}ip6{% else %}ip{% endif %} saddr {{ src }} {{ proto }} dport {{ portspec }} accept comment "{{ rule.name }}"
+{%   endfor %}
+{% else %}
+        {{ proto }} dport {{ portspec }} accept comment "{{ rule.name }}"
+{% endif %}
+{% endfor %}
+{% for line in nftables_input_extra_rules %}
+        {{ line }}
+{% endfor %}
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy {{ nftables_forward_policy }};
+    }
+
+    chain output {
+        type filter hook output priority 0; policy {{ nftables_output_policy }};
+    }
+}

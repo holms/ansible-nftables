@@ -1,0 +1,75 @@
+---
+- name: Validate rule entries
+  ansible.builtin.assert:
+    that:
+      - rule.name is defined
+      - rule.name is match('^[a-zA-Z0-9_. \\-]+$')
+      - rule.port is defined
+      - rule.protocol | default('tcp') in ['tcp', 'udp']
+    fail_msg: >-
+      Invalid nftables_rules entry {{ rule }}: name and port are required,
+      name may only contain letters, digits, space, dash, dot and underscore,
+      protocol must be tcp or udp.
+  loop: "{{ nftables_rules }}"
+  loop_control:
+    loop_var: rule
+  when: nftables_rules | length > 0
+
+- name: Validate rule ports
+  ansible.builtin.assert:
+    that:
+      - item is integer or (item is string and item is match('^[0-9]+$'))
+      - item | int >= 1
+      - item | int <= 65535
+    fail_msg: "Invalid port {{ item }}: must be an integer between 1 and 65535."
+  loop: "{{ nftables_rules | map(attribute='port') | flatten }}"
+  when: nftables_rules | length > 0
+
+- name: Validate rule sources
+  ansible.builtin.assert:
+    that:
+      - item is match('^[0-9a-fA-F.:]+/[0-9]{1,3}$')
+    fail_msg: >-
+      Invalid source CIDR {{ item }}: must look like 10.0.0.0/8 or fd00::/8.
+  loop: "{{ nftables_rules | selectattr('source', 'defined') | map(attribute='source') | flatten }}"
+  when: nftables_rules | length > 0
+
+- name: Update apt cache if needed
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install nftables
+  ansible.builtin.package:
+    name: nftables
+    state: present
+
+- name: Gather service facts
+  ansible.builtin.service_facts:
+  when: nftables_disable_firewalld | bool
+
+- name: Stop and disable firewalld
+  ansible.builtin.service:
+    name: firewalld
+    state: stopped
+    enabled: false
+  when:
+    - nftables_disable_firewalld | bool
+    - ansible_facts.services['firewalld.service'] is defined
+
+- name: Deploy nftables configuration
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: "{{ nftables_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Apply nftables configuration
+
+- name: Enable and start nftables service
+  ansible.builtin.service:
+    name: "{{ nftables_service_name }}"
+    state: started
+    enabled: true

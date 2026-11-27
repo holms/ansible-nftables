@@ -1,0 +1,49 @@
+---
+- name: Verify
+  hosts: "{{ lookup('ansible.builtin.env', 'MOLECULE_PLATFORM') | default('molecule', true) }}"
+  gather_facts: true
+  tasks:
+    - name: Read nftables configuration
+      ansible.builtin.slurp:
+        src: "{{ '/etc/sysconfig/nftables.conf' if ansible_facts['os_family'] == 'RedHat' else '/etc/nftables.conf' }}"
+      register: nft_conf
+
+    - name: Read live kernel ruleset
+      ansible.builtin.command: /usr/sbin/nft list ruleset
+      register: nft_live
+      changed_when: false
+
+    - name: Verify configuration file contents
+      ansible.builtin.assert:
+        that:
+          - nft_conf.content | b64decode is search('tcp dport 22 accept comment "ssh-protection"')
+          - nft_conf.content | b64decode is search('tcp dport 22 accept comment "ssh"')
+          - nft_conf.content | b64decode is search('tcp dport \{ 80, 443 \} accept comment "web"')
+          - nft_conf.content | b64decode is search('udp dport 53 accept comment "dns"')
+          - nft_conf.content | b64decode is search('ip saddr 10.0.0.0/8 tcp dport 3306 accept comment "mysql"')
+          - nft_conf.content | b64decode is search('ip6 saddr fd00::/8 udp dport 51820 accept comment "wg"')
+          - nft_conf.content | b64decode is search('tcp dport 8080 accept comment "extra-rule"')
+          - nft_conf.content | b64decode is search('nd-neighbor-solicit')
+          - nft_conf.content | b64decode is search('ct state established,related accept')
+        fail_msg: "Generated configuration is wrong:\n{{ nft_conf.content | b64decode }}"
+
+    - name: Verify rules are live in the kernel
+      ansible.builtin.assert:
+        that:
+          - nft_live.stdout is search('table inet filter')
+          - nft_live.stdout is search('tcp dport 22')
+          - nft_live.stdout is search('ct state established,related accept')
+          - nft_live.stdout is search('policy drop')
+        fail_msg: "Kernel ruleset is wrong:\n{{ nft_live.stdout }}"
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    # The kernel ruleset assertions above already prove the rules are
+    # applied; for a oneshot unit like nftables.service the interesting
+    # property is boot persistence. service_facts reports oneshot units
+    # as "stopped" even when active, so state is not asserted.
+    - name: Verify nftables service is enabled
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['nftables.service']['status'] == 'enabled'

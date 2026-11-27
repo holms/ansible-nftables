@@ -1,0 +1,26 @@
+---
+# Rules are compiled into the inet filter input chain.
+#   - { name: ssh, port: 22 }
+#   - { name: mysql, port: 3306, source: "10.0.0.0/8" }
+#   - { name: dns, port: 53, protocol: udp }
+#   - { name: web, port: [80, 443] }
+nftables_rules: []
+
+nftables_input_policy: drop
+# accept by default: a drop here silently breaks Docker/Kubernetes
+# forwarding even though they program their own ip-family rules,
+# because a drop in any netfilter hook wins over accept elsewhere.
+nftables_forward_policy: accept
+nftables_output_policy: accept
+
+nftables_allow_icmp_echo: true
+nftables_ssh_protection: true
+nftables_ssh_protection_port: "{{ ansible_port | default(22) }}"
+
+nftables_input_extra_rules: []
+
+# firewalld and this role both program nftables; running both is chaos.
+nftables_disable_firewalld: true
+
+nftables_config_file: "{{ '/etc/sysconfig/nftables.conf' if ansible_facts['os_family'] == 'RedHat' else '/etc/nftables.conf' }}"
+nftables_service_name: nftables

@@ -1,0 +1,5 @@
+---
+- name: Apply nftables configuration
+  ansible.builtin.service:
+    name: "{{ nftables_service_name }}"
+    state: restarted

@@ -1,0 +1,17 @@
+---
+nftables_rules:
+  - { name: ssh, port: 22 }
+  - { name: web, port: [80, 443] }
+  - { name: dns, port: 53, protocol: udp }
+  - { name: mysql, port: 3306, source: "10.0.0.0/8" }
+  - { name: wg, port: 51820, protocol: udp, source: ["10.0.0.0/8", "fd00::/8"] }
+
+nftables_input_extra_rules:
+  - 'tcp dport 8080 accept comment "extra-rule"'
+
+container_privileged: true
+container_volumes:
+  - /sys/fs/cgroup:/sys/fs/cgroup:rw
+container_cgroupns: host
+container_systemd: "true"
+container_log_driver: json-file
