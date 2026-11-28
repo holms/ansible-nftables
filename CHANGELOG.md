@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.2.0 (2026-11-28)
+
+### Added
+
+- `protocol` accepts a list (`[tcp, udp]`); multi-protocol port rules render
+  as `meta l4proto { tcp, udp } th dport …`.
+- `port` is optional when `source` is set: source-only rules allow all
+  traffic from that source (`ip saddr X accept`), optionally limited by
+  `protocol` (`meta l4proto udp`). Rules with neither port nor source are
+  rejected.
+- Molecule coverage for multi-protocol and source-only rules plus three new
+  invalid-rule cases.
+
 ## v1.1.0 (2026-11-28)
 
 ### Fixed

@@ -4,6 +4,8 @@
 #   - { name: mysql, port: 3306, source: "10.0.0.0/8" }
 #   - { name: admin, port: 9000, source: "192.0.2.10" }
 #   - { name: dns, port: 53, protocol: udp }
+#   - { name: dns-both, port: 53, protocol: [tcp, udp] }
+#   - { name: office, source: "198.51.100.0/24" }
 #   - { name: web, port: [80, 443] }
 #   - { name: range, port: "8000-8100" }
 #   - { name: mixed, port: [8443, "9100-9200"] }

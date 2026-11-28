@@ -11,9 +11,10 @@ Dead-simple structured firewall rules, compiled into a proper modern
 nftables_rules:
   - { name: ssh, port: 22 }
   - { name: web, port: [80, 443] }
-  - { name: dns, port: 53, protocol: udp }
+  - { name: dns, port: 53, protocol: [tcp, udp] }
   - { name: mysql, port: 3306, source: "10.0.0.0/8" }
   - { name: wg, port: 51820, protocol: udp, source: ["10.0.0.0/8", "fd00::/8"] }
+  - { name: office, source: "198.51.100.0/24" }
 ```
 
 Get an atomic, boot-persistent `inet`-family ruleset covering IPv4 and IPv6
@@ -46,11 +47,14 @@ Each entry in `nftables_rules`:
 | Field | Required | Default | Description |
 |---|---|---|---|
 | `name` | yes | — | Becomes the rule comment. Letters, digits, space, dash, dot, underscore. |
-| `port` | yes | — | Port number, range `"START-END"`, or a list mixing both. |
-| `protocol` | no | `tcp` | `tcp` or `udp`. |
+| `port` | yes* | — | Port number, range `"START-END"`, or a list mixing both. *Required unless `source` is set. |
+| `protocol` | no | `tcp` | `tcp`, `udp`, or a list like `[tcp, udp]`. The default `tcp` only applies when a `port` is present. |
 | `source` | no | anywhere | IP address, CIDR, or a list of either. IPv4 and IPv6 are detected automatically. |
 
 All rules are accepts in the input chain; everything else is dropped by policy.
+A rule with only `source` (no `port`) allows all traffic from that source —
+optionally limited by `protocol`. A rule with neither `port` nor `source` is
+rejected, since it would accept everything.
 
 ## Role variables
 

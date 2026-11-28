@@ -28,9 +28,15 @@
           - nft_conf.content | b64decode is search('tcp dport \{ 8443, 9100-9200 \} accept comment "mixed"')
           - nft_conf.content | b64decode is search('ip saddr 10.0.0.0/8 accept comment "fwd-extra"')
           - nft_conf.content | b64decode is search('tcp dport 25 accept comment "out-extra"')
+          - nft_conf.content | b64decode is search('meta l4proto \{ tcp, udp \} th dport 53 accept comment "dns-both"')
+          - nft_conf.content | b64decode is search('ip saddr 198.51.100.0/24 accept comment "office"')
+          - nft_conf.content | b64decode is search('ip6 saddr 2001:db8::/32 meta l4proto udp accept comment "office-v6"')
+          - nft_conf.content | b64decode is search('ip saddr 10.0.0.0/8 meta l4proto \{ tcp, udp \} th dport \{ 51821, 60000-60010 \} accept comment "wg-both"')
           - nft_conf.content | b64decode is search('nd-neighbor-solicit')
           - nft_conf.content | b64decode is search('ct state established,related accept')
           - not nft_conf.content | b64decode is search('flush ruleset')
+          - not nft_conf.content | b64decode is search('  accept')
+          - not nft_conf.content | b64decode is search('saddr [^ ]+  ')
         fail_msg: "Generated configuration is wrong:\n{{ nft_conf.content | b64decode }}"
 
     - name: Verify rules are live in the kernel
@@ -45,6 +51,10 @@
           - nft_live.stdout is search('comment "range"')
           - nft_live.stdout is search('comment "fwd-extra"')
           - nft_live.stdout is search('comment "out-extra"')
+          - nft_live.stdout is search('comment "dns-both"')
+          - nft_live.stdout is search('comment "office"')
+          - nft_live.stdout is search('comment "office-v6"')
+          - nft_live.stdout is search('comment "wg-both"')
         fail_msg: "Kernel ruleset is wrong:\n{{ nft_live.stdout }}"
 
     - name: Gather service facts
@@ -72,5 +82,8 @@
         - { name: bad, port: 22, source: "10.0.0.0/8 accept" }
         - { name: bad, port: "9000-8000" }
         - { name: bad, port: 22, protocol: icmp }
+        - { name: bad }
+        - { name: bad, port: 22, protocol: [tcp, icmp] }
+        - { name: bad, port: 22, protocol: [] }
       loop_control:
         loop_var: invalid_rule

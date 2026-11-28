@@ -8,6 +8,10 @@ nftables_rules:
   - { name: admin, port: 9000, source: "192.0.2.10" }
   - { name: range, port: "8000-8100" }
   - { name: mixed, port: [8443, "9100-9200"] }
+  - { name: dns-both, port: 53, protocol: [tcp, udp] }
+  - { name: office, source: "198.51.100.0/24" }
+  - { name: office-v6, source: "2001:db8::/32", protocol: udp }
+  - { name: wg-both, port: [51821, "60000-60010"], protocol: [tcp, udp], source: "10.0.0.0/8" }
 
 nftables_input_extra_rules:
   - 'tcp dport 8080 accept comment "extra-rule"'

@@ -4,12 +4,14 @@
     that:
       - rule.name is defined
       - rule.name is match('^[a-zA-Z0-9_. \\-]+$')
-      - rule.port is defined
-      - rule.protocol | default('tcp') in ['tcp', 'udp']
+      - rule.port is defined or rule.source is defined
+      - "[rule.protocol | default('tcp')] | flatten | length > 0"
+      - "[rule.protocol | default('tcp')] | flatten | reject('in', ['tcp', 'udp']) | list | length == 0"
     fail_msg: >-
-      Invalid nftables_rules entry {{ rule }}: name and port are required,
-      name may only contain letters, digits, space, dash, dot and underscore,
-      protocol must be tcp or udp.
+      Invalid nftables_rules entry {{ rule }}: name is required and port is
+      required unless source is set; name may only contain letters, digits,
+      space, dash, dot and underscore; protocol must be tcp, udp or a list
+      of them.
   loop: "{{ nftables_rules }}"
   loop_control:
     loop_var: rule
@@ -27,7 +29,7 @@
     fail_msg: >-
       Invalid port {{ item }}: must be a port number between 1 and 65535
       or a range START-END with START < END.
-  loop: "{{ nftables_rules | map(attribute='port') | flatten }}"
+  loop: "{{ nftables_rules | selectattr('port', 'defined') | map(attribute='port') | flatten }}"
   when: nftables_rules | length > 0
 
 - name: Validate rule sources

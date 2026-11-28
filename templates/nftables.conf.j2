@@ -25,19 +25,36 @@ table inet filter {
         tcp dport {{ nftables_ssh_protection_port }} accept comment "ssh-protection"
 {% endif %}
 {% for rule in nftables_rules %}
-{% set proto = rule.protocol | default('tcp') %}
-{% set ports = rule.port if rule.port is sequence and rule.port is not string else [rule.port] %}
-{% set portspec = '{ ' ~ ports | join(', ') ~ ' }' if ports | length > 1 else ports[0] %}
+{% set protos = rule.protocol if rule.protocol is defined else ('tcp' if rule.port is defined else []) %}
+{% if protos is string %}
+{%   set protos = [protos] %}
+{% endif %}
+{% set protos = protos | unique | list %}
+{% if rule.port is defined %}
+{%   set ports = rule.port if rule.port is sequence and rule.port is not string else [rule.port] %}
+{%   set portspec = '{ ' ~ ports | join(', ') ~ ' }' if ports | length > 1 else ports[0] %}
+{%   if protos | length > 1 %}
+{%     set l4 = 'meta l4proto { ' ~ protos | join(', ') ~ ' } th dport ' ~ portspec %}
+{%   else %}
+{%     set l4 = protos[0] ~ ' dport ' ~ portspec %}
+{%   endif %}
+{% elif protos | length == 1 %}
+{%   set l4 = 'meta l4proto ' ~ protos[0] %}
+{% elif protos | length > 1 %}
+{%   set l4 = 'meta l4proto { ' ~ protos | join(', ') ~ ' }' %}
+{% else %}
+{%   set l4 = '' %}
+{% endif %}
 {% set sources = [] %}
 {% if rule.source is defined %}
 {%   set sources = rule.source if rule.source is sequence and rule.source is not string else [rule.source] %}
 {% endif %}
 {% if sources %}
 {%   for src in sources %}
-        {% if ':' in src %}ip6{% else %}ip{% endif %} saddr {{ src }} {{ proto }} dport {{ portspec }} accept comment "{{ rule.name }}"
+        {{ ([('ip6' if ':' in src else 'ip') ~ ' saddr ' ~ src] + ([l4] if l4 else []) + ['accept comment "' ~ rule.name ~ '"']) | join(' ') }}
 {%   endfor %}
 {% else %}
-        {{ proto }} dport {{ portspec }} accept comment "{{ rule.name }}"
+        {{ (([l4] if l4 else []) + ['accept comment "' ~ rule.name ~ '"']) | join(' ') }}
 {% endif %}
 {% endfor %}
 {% for line in nftables_input_extra_rules %}
